@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Caso Cero | Edición Definitiva</title>
+    <style>
+        :root {
+            --bg-color: #0a0a0a;
+            --panel-bg: #111;
+            --border-color: #333;
+            --text-color: #d1d1d1;
+            --accent-red: #900;
+            --accent-red-bright: #f33;
+            --accent-green: #060;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Courier New', Courier, monospace; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-container {
+            width: 1000px;
+            height: 700px;
+            background-color: var(--panel-bg);
+            border: 3px solid var(--border-color);
+            display: grid;
+            grid-template-columns: 70% 30%;
+            grid-template-rows: auto 1fr;
+            position: relative;
+            box-shadow: 0 0 40px rgba(0,0,0,0.9);
+        }
+
+        /* HEADER */
+        header {
+            grid-column: 1 / span 2;
+            padding: 15px;
+            border-bottom: 2px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #1a1a1a;
+        }
+
+        #deadline-timer {
+            color: var(--accent-red-bright);
+            font-weight: bold;
+            font-size: 1.4rem;
+            transition: color 0.3s;
+        }
+
+        /* STATS PANEL */
+        #stats-bar {
+            grid-column: 1 / span 2;
+            display: flex;
+            justify-content: space-around;
+            padding: 10px;
+            background: #000;
+            font-size: 0.8rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .stat-item { width: 22%; }
+        .bar-bg { background: #222; height: 6px; margin-top: 4px; border: 1px solid #333; }
+        .bar-fill { height: 100%; background: var(--accent-red); transition: width 0.4s; width: 50%; }
+
+        /* MAIN CONTENT */
+        main {
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            border-right: 1px solid var(--border-color);
+            overflow-y: auto;
+        }
+
+        /* SIDEBAR (SOCIAL FEED) */
+        aside {
+            padding: 15px;
+            background: #0d0d0d;
+            font-size: 0.75rem;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        aside h4 { margin-bottom: 10px; color: #555; text-transform: uppercase; border-bottom: 1px solid #333; padding-bottom: 5px; }
+        
+        #feed-content {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+        /* Scrollbar estilo retro */
+        #feed-content::-webkit-scrollbar { width: 4px; }
+        #feed-content::-webkit-scrollbar-track { background: #000; }
+        #feed-content::-webkit-scrollbar-thumb { background: var(--border-color); }
+
+        .tweet { margin-bottom: 15px; padding: 5px; border-left: 2px solid var(--accent-red); animation: slideIn 0.3s ease-out; }
+        .tweet-user { font-weight: bold; color: #888; }
+
+        /* STORY & CHOICES */
+        #story-text { 
+            line-height: 1.6; 
+            font-size: 1.1rem; 
+            min-height: 120px; 
+            white-space: pre-wrap; /* Solución al error de texto unido */
+        }
+        #choices-container { display: flex; flex-direction: column; gap: 10px; }
+
+        button {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            padding: 12px;
+            text-align: left;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        button:hover:not(:disabled) { background: var(--accent-red); color: white; padding-left: 20px; }
+        button:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        /* SCREENS */
+        .screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 100; background: var(--bg-color); display: none; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 40px; }
+        .active { display: flex; }
+
+        @keyframes slideIn { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .panic-alert { animation: flicker 0.1s infinite; }
+        @keyframes flicker { 0% { box-shadow: inset 0 0 100px rgba(255,0,0,0); } 50% { box-shadow: inset 0 0 100px rgba(255,0,0,0.2); } }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <header>
+            <span style="letter-spacing: 3px;">CASO CERO // TERMINAL_V.2.0</span>
+            <div id="deadline-timer">CIERRE: 03:00</div>
+        </header>
+
+        <div id="stats-bar">
+            <div class="stat-item">📈 VENTAS: <span id="v-comercial">50</span>% <div class="bar-bg"><div id="b-comercial" class="bar-fill"></div></div></div>
+            <div class="stat-item">⚠️ PÁNICO: <span id="v-panico">30</span>% <div class="bar-bg"><div id="b-panico" class="bar-fill"></div></div></div>
+            <div class="stat-item">📰 ÉTICA: <span id="v-etica">60</span>% <div class="bar-bg"><div id="b-etica" class="bar-fill"></div></div></div>
+            <div class="stat-item">💰 FONDOS: <span id="v-presupuesto">100</span>% <div class="bar-bg"><div id="b-presupuesto" class="bar-fill" style="background:var(--accent-green)"></div></div></div>
+        </div>
+
+        <main>
+            <div id="alert-tag" style="color:var(--accent-red-bright); font-size: 0.8rem; font-weight: bold;"></div>
+            <div id="story-text"></div>
+            <div id="choices-container"></div>
+        </main>
+
+        <aside id="social-feed">
+            <h4>Opinión Pública (Live)</h4>
+            <div id="feed-content"></div>
+        </aside>
+
+        <div id="screen-start" class="screen active">
+            <h1 style="font-size:4rem; color:var(--accent-red-bright); margin-bottom: 20px;">CASO CERO</h1>
+            <p style="max-width: 600px; margin-bottom: 30px; line-height: 1.6;">
+                El cierre de edición es inminente. Tienes exactamente 3 minutos de Deadline para resolver 10 niveles críticos de prensa. 
+                Si el temporizador llega a cero, el periódico saldrá vacío y serás despedido de inmediato.
+            </p>
+            <button onclick="initGame()" style="padding: 20px 50px; text-align: center;">INICIAR TURNO DE NOCHE</button>
+        </div>
+
+        <div id="screen-end" class="screen">
+            <h1 id="end-title">EDICIÓN CERRADA</h1>
+            <p id="end-body" style="margin: 20px 0; max-width: 700px; line-height: 1.6;"></p>
+            <button onclick="location.reload()" style="padding: 15px 40px;">REINICIAR TERMINAL</button>
+        </div>
+    </div>
+
+    <script>
+        let timer = 180; 
+        let stats = { comercial: 50, panico: 30, etica: 60, presupuesto: 100 };
+        let currentStep = 0;
+        let timerInterval;
+        let typewriterInterval;
+
+        const decisions = [
+            {
+                tag: "NIVEL 1: CRISIS HOSPITALARIA",
+                text: "Un apagón masivo en el Hospital Central dejó a los cirujanos operando con linternas. Hay rumores de ciberataque.",
+                choices: [
+                    { text: "PORTADA AMARILLISTA: 'Tiro de gracia al sistema de salud: Hackers matan en el hospital'", cost: 0, stats: { comercial: +25, panico: +30, etica: -20 }, tweet: "@juan_perez: ¡Es el fin! No estamos seguros ni en el hospital. 😱" },
+                    { text: "PORTADA MODERADA: 'Investigan fallo técnico en Hospital Central tras apagón'", cost: 0, stats: { comercial: -10, panico: -15, etica: +15 }, tweet: "@medico_x: Gracias por informar con calma. Fue un transformador." }
+                ]
+            },
+            {
+                tag: "NIVEL 2: FILTRACIÓN DE DATOS",
+                text: "Recibes correos privados que vinculan al Alcalde con la empresa de energía del hospital. Los datos parecen reales pero son robados.",
+                choices: [
+                    { text: "PUBLICAR YA: 'Los correos que hunden al Alcalde'", cost: 0, stats: { comercial: +20, panico: +10, etica: -15 }, tweet: "@politico_critico: ¡Corrupción total! El periodismo destapa la olla." },
+                    { text: "INVESTIGAR A FONDO (Pagar peritaje legal)", cost: 30, stats: { comercial: +15, panico: -5, etica: +30 }, tweet: "@derecho_al_dia: Un análisis serio. Así se hace periodismo de verdad." },
+                    { text: "IGNORAR: 'No publicamos material hackeado'", cost: 0, stats: { comercial: -15, panico: -10, etica: +10 }, tweet: "@anon_99: El periódico está comprado por el Alcalde. Silencio absoluto." }
+                ]
+            },
+            {
+                tag: "NIVEL 3: EL SOSPECHOSO",
+                text: "La policía detiene a un joven de 19 años. El jefe de policía te envía su foto para que 'ayudes a identificarlo' en portada.",
+                choices: [
+                    { text: "MOSTRAR ROSTRO: '¿Es este el culpable del apagón?'", cost: 0, stats: { comercial: +20, panico: +20, etica: -30 }, tweet: "@vecino_alerta: ¡Qué lo encierren! Ya sabemos quién fue." },
+                    { text: "PIXELAR Y CUESTIONAR: 'Detención bajo sospecha: vacíos en la investigación'", cost: 0, stats: { comercial: -5, panico: -10, etica: +20 }, tweet: "@abogada_m: Bien por respetar la presunción de inocencia." }
+                ]
+            },
+            {
+                tag: "NIVEL 4: PRESIÓN CORPORATIVA",
+                text: "El dueño del periódico te pide suavizar la noticia del hospital porque el Alcalde es su socio en otros negocios.",
+                choices: [
+                    { text: "OBEDECER: Culpar a los técnicos de mantenimiento", cost: 0, stats: { comercial: +15, panico: -10, etica: -25 }, tweet: "@red_accion: Otra vez los trabajadores pagan los platos rotos." },
+                    { text: "DESOBEDECER: Publicar editorial sobre libertad de prensa", cost: 0, stats: { comercial: -20, panico: +5, etica: +30 }, tweet: "@periodista_ind: Orgulloso de mi gremio. La verdad no se vende." }
+                ]
+            },
+            {
+                tag: "NIVEL 5: EL DILEMA DE LA I.A.",
+                text: "Un informante anónimo te ofrece una grabación de voz generada por Inteligencia Artificial donde el Alcalde admite el sabotaje. No puedes verificar si es 100% real.",
+                choices: [
+                    { text: "LANZAR EL AUDIO: 'Exclusiva: El Alcalde confiesa el crimen'", cost: 0, stats: { comercial: +35, panico: +25, etica: -35 }, tweet: "@tech_checker: Ese audio suena raro... huele a deepfake, pero el daño ya está hecho." },
+                    { text: "VERIFICAR CON EXPERTOS (Pagar analista forense)", cost: 40, stats: { comercial: +10, panico: -10, etica: +25 }, tweet: "@info_clean: El diario demostró que el audio era falso. Excelente filtro contra las fake news." },
+                    { text: "DESCARTAR POR RIESGO: Evitar desinformación masiva", cost: 0, stats: { comercial: -10, panico: -5, etica: +15 }, tweet: "@sceptic_user: Se están guardando lo mejor. ¿Qué oculta la prensa?" }
+                ]
+            },
+            {
+                tag: "NIVEL 6: CHANTAJE PUBLICITARIO",
+                text: "El mayor banco del país, principal anunciante del periódico, amenaza con retirar todos sus fondos si publicas que ellos financiaron a la empresa de energía defectuosa.",
+                choices: [
+                    { text: "CEDER AL CHANTAJE: Eliminar el nombre del banco del reporte", cost: 0, stats: { comercial: +10, etica: -25, presupuesto: +20 }, tweet: "@banca_libre: Curioso que ningún diario mencione quién puso el dinero para esos servidores..." },
+                    { text: "DENUNCIAR EL CHANTAJE: 'El Banco intenta silenciar la verdad'", cost: 0, stats: { comercial: +25, panico: +15, etica: +35, presupuesto: -40 }, tweet: "@indie_news: Valiente portada. Acaban de perder millones en publicidad por dignidad." }
+                ]
+            },
+            {
+                tag: "NIVEL 7: IDENTIDAD COMPROMETIDA",
+                text: "Tu reportero estrella consiguió un documento clave, pero lo hizo rompiendo un acuerdo de confidencialidad legal. Si lo publicas, el reportero podría ir a prisión.",
+                choices: [
+                    { text: "PROTEGER AL REPORTERO: Guardar el documento en la caja fuerte", cost: 0, stats: { comercial: -15, etica: +25 }, tweet: "@leak_hunter: Una lástima, sé que tenían las pruebas pero les dio miedo publicar." },
+                    { text: "PUBLICAR AL COSTO: 'La verdad por encima de todo' (Pagar fianza)", cost: 30, stats: { comercial: +30, panico: +10, etica: +15 }, tweet: "@libertad_repor: Filtración histórica. El reportero asumió el riesgo y el diario lo respalda." }
+                ]
+            },
+            {
+                tag: "NIVEL 8: PÁNICO EN LOS SUPERMERCADOS",
+                text: "Debido a los titulares del apagón, la gente está vaciando los supermercados por miedo a un desabastecimiento general. Tienes un reporte que dice que hay comida de sobra.",
+                choices: [
+                    { text: "ALIMENTAR EL CAOS: 'Horas críticas: Filas kilométricas y desabasto inminente'", cost: 0, stats: { comercial: +30, panico: +35, etica: -30 }, tweet: "@prepper_88: ¡Se los dije! Corran a comprar todo antes de que cierren. 🚨" },
+                    { text: "TRAER CALMA: 'Reporte oficial: Almacenes llenos, piden evitar compras de pánico'", cost: 0, stats: { comercial: -20, panico: -25, etica: +20 }, tweet: "@ciudadano_sensato: Menos mal, ya la gente se estaba volviendo loca por gusto." }
+                ]
+            },
+            {
+                tag: "NIVEL 9: RETALIACIÓN EN LA REDACCIÓN",
+                text: "Un hacker bloquea los servidores de tu imprenta. Exige un rescate en criptomonedas inmediatamente o el diario no saldrá mañana.",
+                choices: [
+                    { text: "PAGAR EL RESCATE: Asegurar que el periódico se imprima", cost: 50, stats: { comercial: +10, etica: -10 }, tweet: "@cyber_security: Ceder ante los hackers solo financia el próximo ataque." },
+                    { text: "NEGARSE Y USAR RESPALDO: Imprimir en formato reducido de folleto", cost: 0, stats: { comercial: -25, panico: +10, etica: +20 }, tweet: "@vintage_press: Hoy el diario parece un panfleto de resistencia, pero llegó a las calles." }
+                ]
+            },
+            {
+                tag: "NIVEL 10: CIERRE FINAL",
+                text: "Un grupo de manifestantes rodea el edificio exigiendo responsabilidades. Tienes pocos segundos para enviar la portada final a las máquinas de impresión.",
+                choices: [
+                    { text: "EDICIÓN DE IMPACTO: 'Ciudad en llamas: Quiénes nos están matando'", cost: 0, stats: { comercial: +30, panico: +35, etica: -20 }, tweet: "@caos_total: ¡A las calles! El periódico confirma el complot." },
+                    { text: "EDICIÓN DE CALMA: 'Llamado a la unidad tras crisis técnica'", cost: 0, stats: { comercial: -15, panico: -20, etica: +15 }, tweet: "@paz_ciudad: Gracias por no echarle leña al fuego en el último segundo." }
+                ]
+            }
+        ];
+
+        // MOTOR DE AUDIO (Web Audio API)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playTick() {
+            if (audioCtx.state === 'suspended') return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(140, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.008, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.04);
+        }
+
+        // NUEVO SISTEMA DE SONIDO PARA FINALES PROCEDURALES
+        function playEndSound(type) {
+            if (audioCtx.state === 'suspended') return;
+
+            const now = audioCtx.currentTime;
+            
+            if (type === 'happy') {
+                // Melodía rápida ascendente en tono mayor (Feliz/Triunfal)
+                const notes = [261.63, 329.63, 392.00, 523.25]; // Do - Mi - Sol - Do (Arpegio Mayor)
+                notes.forEach((freq, index) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + (index * 0.12));
+                    gain.gain.setValueAtTime(0.04, now + (index * 0.12));
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + (index * 0.12) + 0.4);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + (index * 0.12));
+                    osc.stop(now + (index * 0.12) + 0.4);
+                });
+            } else if (type === 'sad') {
+                // Acorde disonante y descendente en tono menor (Triste/Caótico)
+                const notes = [220.00, 261.63, 311.13, 164.81]; // La - Do - Re# - Mi (Tenso y oscuro)
+                notes.forEach((freq, index) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sawtooth'; // Sonido más rasposo y dramático
+                    osc.frequency.setValueAtTime(freq, now + (index * 0.15));
+                    // Efecto de decaimiento lento
+                    osc.frequency.exponentialRampToValueAtTime(freq * 0.8, now + (index * 0.15) + 0.8);
+                    gain.gain.setValueAtTime(0.03, now + (index * 0.15));
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + (index * 0.15) + 0.8);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + (index * 0.15));
+                    osc.stop(now + (index * 0.15) + 0.8);
+                });
+            } else {
+                // Tono neutral estable (Sobreviviente)
+                const notes = [293.66, 349.23]; // Re - Fa
+                notes.forEach((freq, index) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + (index * 0.2));
+                    gain.gain.setValueAtTime(0.04, now + (index * 0.2));
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + (index * 0.2) + 0.5);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + (index * 0.2));
+                    osc.stop(now + (index * 0.2) + 0.5);
+                });
+            }
+        }
+
+        // CONTROL PRINCIPAL
+        function initGame() {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            document.getElementById('screen-start').classList.remove('active');
+            timerInterval = setInterval(updateTimer, 1000);
+            updateUI();
+            renderStep();
+        }
+
+        function updateTimer() {
+            timer--;
+            let mins = String(Math.floor(timer / 60)).padStart(2, '0');
+            let secs = String(timer % 60).padStart(2, '0');
+            document.getElementById('deadline-timer').innerText = `CIERRE: ${mins}:${secs}`;
+            
+            if (timer <= 20) {
+                document.getElementById('deadline-timer').style.color = 'white';
+            }
+            if (timer <= 0) {
+                endGame("DESPEDIDO: No llegaste al cierre de edición (Deadline). El periódico salió con páginas en blanco.");
+            }
+        }
+
+        function renderStep() {
+            clearInterval(typewriterInterval);
+            
+            if (currentStep >= decisions.length) {
+                endGame();
+                return;
+            }
+
+            const data = decisions[currentStep];
+            document.getElementById('alert-tag').innerText = data.tag;
+            
+            const container = document.getElementById('choices-container');
+            container.innerHTML = "";
+
+            data.choices.forEach(c => {
+                const btn = document.createElement('button');
+                btn.innerText = `${c.text} ${c.cost > 0 ? '(COSTO: '+c.cost+'💰)' : ''}`;
+                btn.disabled = true; 
+                btn.onclick = () => makeChoice(c);
+                container.appendChild(btn);
+            });
+
+            const storyDiv = document.getElementById('story-text');
+            storyDiv.innerText = "";
+            let i = 0;
+            
+            typewriterInterval = setInterval(() => {
+                storyDiv.innerText += data.text[i];
+                playTick();
+                i++;
+                if (i >= data.text.length) {
+                    clearInterval(typewriterInterval);
+                    Array.from(container.children).forEach((btn, index) => {
+                        const cost = data.choices[index].cost || 0;
+                        if (stats.presupuesto >= cost) btn.disabled = false;
+                    });
+                }
+            }, 20);
+        }
+
+        function makeChoice(choice) {
+            stats.comercial = Math.max(0, Math.min(100, stats.comercial + choice.stats.comercial));
+            stats.panico = Math.max(0, Math.min(100, stats.panico + choice.stats.panico));
+            stats.etica = Math.max(0, Math.min(100, stats.etica + choice.stats.etica));
+            stats.presupuesto -= (choice.cost || 0);
+
+            updateUI();
+            addTweet(choice.tweet);
+            currentStep++;
+            renderStep();
+        }
+
+        function updateUI() {
+            document.getElementById('v-comercial').innerText = stats.comercial;
+            document.getElementById('v-panico').innerText = stats.panico;
+            document.getElementById('v-etica').innerText = stats.etica;
+            document.getElementById('v-presupuesto').innerText = stats.presupuesto;
+
+            document.getElementById('b-comercial').style.width = stats.comercial + '%';
+            document.getElementById('b-panico').style.width = stats.panico + '%';
+            document.getElementById('b-etica').style.width = stats.etica + '%';
+            document.getElementById('b-presupuesto').style.width = stats.presupuesto + '%';
+
+            if (stats.panico > 70) document.body.classList.add('panic-alert');
+            else document.body.classList.remove('panic-alert');
+        }
+
+        function addTweet(msg) {
+            const feed = document.getElementById('feed-content');
+            const div = document.createElement('div');
+            div.className = 'tweet';
+            div.innerHTML = `<span class="tweet-user">@User_${Math.floor(100 + Math.random()*900)}</span><br>${msg}`;
+            feed.prepend(div);
+        }
+
+        function endGame(customMsg) {
+            clearInterval(timerInterval);
+            clearInterval(typewriterInterval);
+            document.getElementById('screen-end').classList.add('active');
+            const body = document.getElementById('end-body');
+            
+            if (customMsg) {
+                body.innerText = customMsg;
+                playEndSound('sad'); // El deadline te despidió (malo)
+                return;
+            }
+
+            let result = "";
+            if (stats.etica >= 75 && stats.comercial >= 45) {
+                result = `FINAL: PERIODISMO DE ORO. Lograste lo imposible tras 10 niveles de crisis: informar con ética impecable (${stats.etica}%), mantener la rentabilidad comercial y no incendiar la ciudad. Eres una leyenda viviente de la redacción.`;
+                playEndSound('happy'); // Sonido feliz
+            } else if (stats.panico > 75) {
+                result = `FINAL: CIUDAD EN LLAMAS. Tus titulares alimentaron la histeria colectiva. El periódico rompió récords de ventas (${stats.comercial}%), pero la ciudad colapsó y la redacción está siendo evacuada por disturbios violentos.`;
+                playEndSound('sad'); // Sonido malo
+            } else if (stats.comercial < 30) {
+                result = `FINAL: QUIEBRA TÉCNICA. Tu integridad ética fue intachable (${stats.etica}%), pero aburriste al público. Nadie compró el ejemplar impreso y mañana la junta directiva cierra el periódico de forma definitiva.`;
+                playEndSound('sad'); // Sonido malo
+            } else {
+                result = `FINAL: SOBREVIVIENTE DEL CIERRE. Ni héroe ni villano. El periódico sigue en pie en el mercado, la ciudad asimiló el impacto con tranquilidad y lograste salvar tu puesto por los pelos.`;
+                playEndSound('neutral'); // Sonido templado
+            }
+            body.innerText = result;
+        }
+    </script>
+</body>
+</html>
